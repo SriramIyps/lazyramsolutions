@@ -91,6 +91,52 @@ class InstagramNodeMatcherTest {
     }
 
     @Test
+    fun `skips offscreen cached reel nodes and selects visible node`() {
+        val tree = UiNodeSnapshot(
+            id = 1,
+            viewIdResourceName = null,
+            contentDescription = null,
+            text = null,
+            isClickable = false,
+            children = listOf(
+                UiNodeSnapshot(
+                    id = 10,
+                    viewIdResourceName = "com.instagram.android:id/row_feed_button_like",
+                    contentDescription = "Like",
+                    text = null,
+                    isClickable = true,
+                    isVisibleToUser = false,
+                    boundsLeft = 900,
+                    boundsTop = -500,
+                    boundsRight = 1000,
+                    boundsBottom = -400
+                ),
+                UiNodeSnapshot(
+                    id = 11,
+                    viewIdResourceName = "com.instagram.android:id/row_feed_button_like",
+                    contentDescription = "Like, 12.4K likes",
+                    text = null,
+                    isClickable = true,
+                    isVisibleToUser = true,
+                    boundsLeft = 920,
+                    boundsTop = 1200,
+                    boundsRight = 1020,
+                    boundsBottom = 1300
+                )
+            )
+        )
+        assertEquals(
+            11,
+            InstagramNodeMatcher.findMatchingNodeId(
+                tree,
+                TargetControlKind.LIKE,
+                screenWidth = 1080,
+                screenHeight = 2400
+            )
+        )
+    }
+
+    @Test
     fun `returns null when target control is absent from screen`() {
         val tree = UiNodeSnapshot(
             id = 1,

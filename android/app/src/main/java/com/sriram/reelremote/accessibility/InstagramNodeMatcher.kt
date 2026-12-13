@@ -6,8 +6,24 @@ data class UiNodeSnapshot(
     val contentDescription: String?,
     val text: String?,
     val isClickable: Boolean,
+    val isVisibleToUser: Boolean = true,
+    val boundsLeft: Int = 0,
+    val boundsTop: Int = 0,
+    val boundsRight: Int = 100,
+    val boundsBottom: Int = 100,
     val children: List<UiNodeSnapshot> = emptyList()
-)
+) {
+    val centerX: Float get() = (boundsLeft + boundsRight) / 2f
+    val centerY: Float get() = (boundsTop + boundsBottom) / 2f
+
+    fun isOnScreen(screenWidth: Int, screenHeight: Int): Boolean {
+        if (!isVisibleToUser) return false
+        if (boundsRight <= boundsLeft || boundsBottom <= boundsTop) return false
+        val cx = centerX
+        val cy = centerY
+        return cx >= 0f && cx <= screenWidth && cy >= 0f && cy <= screenHeight
+    }
+}
 
 enum class TargetControlKind {
     LIKE,
@@ -38,6 +54,7 @@ object InstagramNodeMatcher {
         "sound_button",
         "volume_button",
         "clips_audio_button",
+        "clips_volume_button",
         "audio_indicator"
     )
 
@@ -48,14 +65,19 @@ object InstagramNodeMatcher {
         "play_pause_button"
     )
 
-    fun findMatchingNodeId(root: UiNodeSnapshot?, kind: TargetControlKind): Int? {
+    fun findMatchingNode(
+        root: UiNodeSnapshot?,
+        kind: TargetControlKind,
+        screenWidth: Int = Int.MAX_VALUE,
+        screenHeight: Int = Int.MAX_VALUE
+    ): UiNodeSnapshot? {
         if (root == null) return null
         val queue = ArrayDeque<UiNodeSnapshot>()
         queue.add(root)
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
-            if (matches(current, kind)) {
-                return current.id
+            if (current.isOnScreen(screenWidth, screenHeight) && matches(current, kind)) {
+                return current
             }
             for (child in current.children) {
                 queue.addLast(child)
@@ -63,6 +85,13 @@ object InstagramNodeMatcher {
         }
         return null
     }
+
+    fun findMatchingNodeId(
+        root: UiNodeSnapshot?,
+        kind: TargetControlKind,
+        screenWidth: Int = Int.MAX_VALUE,
+        screenHeight: Int = Int.MAX_VALUE
+    ): Int? = findMatchingNode(root, kind, screenWidth, screenHeight)?.id
 
     fun matches(node: UiNodeSnapshot, kind: TargetControlKind): Boolean {
         val resName = node.viewIdResourceName
@@ -96,7 +125,9 @@ object InstagramNodeMatcher {
         return desc == "like" ||
             desc == "unlike" ||
             desc == "liked" ||
-            desc.startsWith("like ") ||
+            desc.startsWith("like,") ||
+            desc.startsWith("unlike,") ||
+            (desc.startsWith("like ") && !desc.startsWith("like this")) ||
             desc.startsWith("unlike ") ||
             desc == "double tap to like"
     }
@@ -107,9 +138,11 @@ object InstagramNodeMatcher {
             desc == "comments" ||
             desc == "view comments" ||
             desc == "open comments" ||
+            desc.startsWith("comment,") ||
+            desc.startsWith("comments,") ||
             desc.startsWith("comment ") ||
             desc.startsWith("comments ") ||
-            desc.startsWith("view all ") && desc.contains("comment")
+            (desc.startsWith("view all ") && desc.contains("comment"))
     }
 
     private fun matchesMuteDescription(desc: String): Boolean {
@@ -121,6 +154,7 @@ object InstagramNodeMatcher {
             desc == "audio on" ||
             desc == "audio off" ||
             desc.contains("turn on sound") ||
-            desc.contains("turn off sound")
+            desc.contains("turn off sound") ||
+            desc.contains("volume")
     }
 }

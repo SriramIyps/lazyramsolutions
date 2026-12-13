@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Path
+import android.graphics.Rect
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -225,11 +227,10 @@ class ReelAccessibilityService : AccessibilityService() {
             }
             "pause_resume" -> {
                 releaseHoldIfActive()
-                val clicked = clickTargetNode(TargetControlKind.PLAY_PAUSE)
-                if (clicked) {
+                val match = findVisibleTarget(TargetControlKind.PLAY_PAUSE, width.toInt(), height.toInt())
+                if (match != null && match.first.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                     onResult(CommandOutcome(ok = true, detail = "Toggled playback"))
                 } else {
-                    // Reels center playback tap safely away from right action column and captions.
                     dispatchTap(
                         x = width * 0.44f,
                         y = height * 0.46f,
@@ -240,24 +241,33 @@ class ReelAccessibilityService : AccessibilityService() {
             }
             "like" -> {
                 releaseHoldIfActive()
-                if (clickTargetNode(TargetControlKind.LIKE)) {
-                    onResult(CommandOutcome(ok = true, detail = "Toggled like"))
-                } else {
-                    onResult(
-                        CommandOutcome(
-                            ok = false,
-                            supported = true,
-                            reason = "node_not_found",
-                            detail = "Like button not found on current Reel screen"
-                        )
+                val tapped = tapVisibleTargetNode(
+                    kind = TargetControlKind.LIKE,
+                    screenWidth = width.toInt(),
+                    screenHeight = height.toInt(),
+                    successDetail = "Toggled like",
+                    onResult = onResult
+                )
+                if (!tapped) {
+                    // Fallback: double-tapping the center Reel surface likes reliably across layouts.
+                    dispatchDoubleTap(
+                        x = width * 0.44f,
+                        y = height * 0.46f,
+                        successDetail = "Liked Reel",
+                        onResult = onResult
                     )
                 }
             }
             "comments" -> {
                 releaseHoldIfActive()
-                if (clickTargetNode(TargetControlKind.COMMENTS)) {
-                    onResult(CommandOutcome(ok = true, detail = "Opened comments"))
-                } else {
+                val tapped = tapVisibleTargetNode(
+                    kind = TargetControlKind.COMMENTS,
+                    screenWidth = width.toInt(),
+                    screenHeight = height.toInt(),
+                    successDetail = "Opened comments",
+                    onResult = onResult
+                )
+                if (!tapped) {
                     onResult(
                         CommandOutcome(
                             ok = false,
@@ -270,17 +280,15 @@ class ReelAccessibilityService : AccessibilityService() {
             }
             "mute" -> {
                 releaseHoldIfActive()
-                if (clickTargetNode(TargetControlKind.MUTE)) {
-                    onResult(CommandOutcome(ok = true, detail = "Toggled mute"))
-                } else {
-                    onResult(
-                        CommandOutcome(
-                            ok = false,
-                            supported = true,
-                            reason = "node_not_found",
-                            detail = "Mute control not found on current Reel screen"
-                        )
-                    )
+                val tapped = tapVisibleTargetNode(
+                    kind = TargetControlKind.MUTE,
+                    screenWidth = width.toInt(),
+                    screenHeight = height.toInt(),
+                    successDetail = "Toggled mute",
+                    onResult = onResult
+                )
+                if (!tapped) {
+                    toggleSystemMediaMute(onResult)
                 }
             }
             "speed_2x_start" -> startSpeed2xHold(width, height, onResult)
@@ -294,6 +302,34 @@ class ReelAccessibilityService : AccessibilityService() {
                 )
             )
         }
+    }
+
+    private fun toggleSystemMediaMute(onResult: (CommandOutcome) -> Unit) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        if (audioManager == null) {
+            onResult(
+                CommandOutcome(
+                    ok = false,
+                    supported = false,
+                    reason = "unsupported",
+                    detail = "Audio service unavailable"
+                )
+            )
+            return
+        }
+        audioManager.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            AudioManager.ADJUST_TOGGLE_MUTE,
+            AudioManager.FLAG_SHOW_UI
+        )
+        val muted = audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
+        onResult(
+            CommandOutcome(
+                ok = true,
+                active = muted,
+                detail = if (muted) "Media muted" else "Media unmuted"
+            )
+        )
     }
 
     private fun isInstagramForeground(): Boolean {
@@ -320,22 +356,56 @@ class ReelAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun clickTargetNode(kind: TargetControlKind): Boolean {
-        val root = rootInActiveWindow ?: return false
+    private fun findVisibleTarget(
+        kind: TargetControlKind,
+        screenWidth: Int,
+        screenHeight: Int
+    ): Pair<AccessibilityNodeInfo, UiNodeSnapshot>? {
+        val root = rootInActiveWindow ?: return null
         if (root.packageName?.toString() != AccessibilityBridge.INSTAGRAM_PACKAGE) {
-            return false
+            return null
         }
 
-        val nodeMap = HashMap<Int, AccessibilityNodeInfo>(128)
+        val nodeMap = HashMap<Int, AccessibilityNodeInfo>(256)
         val snapshot = captureTree(root, nodeMap, nextId = intArrayOf(1), depth = 0)
-        val matchId = InstagramNodeMatcher.findMatchingNodeId(snapshot, kind) ?: return false
-        val targetNode = nodeMap[matchId] ?: return false
+        val matchedSnap = InstagramNodeMatcher.findMatchingNode(
+            root = snapshot,
+            kind = kind,
+            screenWidth = screenWidth,
+            screenHeight = screenHeight
+        ) ?: return null
+        val targetNode = nodeMap[matchedSnap.id] ?: return null
 
         var clickable: AccessibilityNodeInfo? = targetNode
         while (clickable != null && !clickable.isClickable) {
             clickable = clickable.parent
         }
-        return clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+        return (clickable ?: targetNode) to matchedSnap
+    }
+
+    private fun tapVisibleTargetNode(
+        kind: TargetControlKind,
+        screenWidth: Int,
+        screenHeight: Int,
+        successDetail: String,
+        onResult: (CommandOutcome) -> Unit
+    ): Boolean {
+        val (node, snap) = findVisibleTarget(kind, screenWidth, screenHeight) ?: return false
+        // Prefer a real touch tap at the visible node bounds since modern Instagram views often ignore ACTION_CLICK.
+        if (snap.isOnScreen(screenWidth, screenHeight)) {
+            dispatchTap(
+                x = snap.centerX,
+                y = snap.centerY,
+                successDetail = successDetail,
+                onResult = onResult
+            )
+            return true
+        }
+        if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            onResult(CommandOutcome(ok = true, detail = successDetail))
+            return true
+        }
+        return false
     }
 
     private fun captureTree(
@@ -347,6 +417,9 @@ class ReelAccessibilityService : AccessibilityService() {
         if (depth > MAX_TREE_DEPTH || nodeMap.size >= MAX_TREE_NODES) return null
         val id = nextId[0]++
         nodeMap[id] = node
+
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
 
         val children = ArrayList<UiNodeSnapshot>(node.childCount.coerceAtLeast(0))
         for (i in 0 until node.childCount) {
@@ -362,6 +435,11 @@ class ReelAccessibilityService : AccessibilityService() {
             contentDescription = node.contentDescription?.toString(),
             text = node.text?.toString(),
             isClickable = node.isClickable,
+            isVisibleToUser = node.isVisibleToUser,
+            boundsLeft = rect.left,
+            boundsTop = rect.top,
+            boundsRight = rect.right,
+            boundsBottom = rect.bottom,
             children = children
         )
     }
@@ -450,13 +528,56 @@ class ReelAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun dispatchDoubleTap(
+        x: Float,
+        y: Float,
+        successDetail: String,
+        onResult: (CommandOutcome) -> Unit
+    ) {
+        val p1 = Path().apply { moveTo(x, y) }
+        val p2 = Path().apply { moveTo(x, y) }
+        val s1 = GestureDescription.StrokeDescription(p1, 0L, 50L)
+        val s2 = GestureDescription.StrokeDescription(p2, 120L, 50L)
+        val gesture = GestureDescription.Builder()
+            .addStroke(s1)
+            .addStroke(s2)
+            .build()
+        val accepted = dispatchGesture(
+            gesture,
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    onResult(CommandOutcome(ok = true, detail = successDetail))
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    onResult(
+                        CommandOutcome(
+                            ok = false,
+                            reason = "gesture_cancelled",
+                            detail = "Double-tap interrupted"
+                        )
+                    )
+                }
+            },
+            mainHandler
+        )
+        if (!accepted) {
+            onResult(
+                CommandOutcome(
+                    ok = false,
+                    reason = "gesture_cancelled",
+                    detail = "Android rejected double-tap gesture"
+                )
+            )
+        }
+    }
+
     private fun startSpeed2xHold(
         width: Float,
         height: Float,
         onResult: (CommandOutcome) -> Unit
     ) {
         releaseHoldIfActive()
-        // Right-edge upper playback area avoids Like/Comment column and top header.
         val holdX = width * 0.89f
         val holdY = height * 0.30f
         val path = Path().apply { moveTo(holdX, holdY) }
@@ -471,9 +592,7 @@ class ReelAccessibilityService : AccessibilityService() {
         val accepted = dispatchGesture(
             gesture,
             object : GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) {
-                    // Dispatched sustained hold segment successfully.
-                }
+                override fun onCompleted(gestureDescription: GestureDescription?) = Unit
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
                     activeHoldStroke = null
@@ -527,8 +646,8 @@ class ReelAccessibilityService : AccessibilityService() {
     }
 
     private companion object {
-        const val MAX_TREE_DEPTH = 16
-        const val MAX_TREE_NODES = 250
+        const val MAX_TREE_DEPTH = 24
+        const val MAX_TREE_NODES = 1200
         const val HOLD_MAX_MS = 15_000L
     }
 }
