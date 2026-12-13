@@ -63,6 +63,34 @@ class InstagramNodeMatcherTest {
     }
 
     @Test
+    fun `finds comments control and avoids add comment input box`() {
+        val tree = UiNodeSnapshot(
+            id = 1,
+            viewIdResourceName = null,
+            contentDescription = null,
+            text = null,
+            isClickable = false,
+            children = listOf(
+                UiNodeSnapshot(
+                    id = 6,
+                    viewIdResourceName = "com.instagram.android:id/layout_comment_thread_edittext",
+                    contentDescription = "Add a comment...",
+                    text = null,
+                    isClickable = true
+                ),
+                UiNodeSnapshot(
+                    id = 7,
+                    viewIdResourceName = "com.instagram.android:id/comment_button",
+                    contentDescription = "Comment",
+                    text = null,
+                    isClickable = true
+                )
+            )
+        )
+        assertEquals(7, InstagramNodeMatcher.findMatchingNodeId(tree, TargetControlKind.COMMENTS))
+    }
+
+    @Test
     fun `returns null when target control is absent from screen`() {
         val tree = UiNodeSnapshot(
             id = 1,
@@ -72,6 +100,7 @@ class InstagramNodeMatcherTest {
             isClickable = true
         )
         assertNull(InstagramNodeMatcher.findMatchingNodeId(tree, TargetControlKind.LIKE))
+        assertNull(InstagramNodeMatcher.findMatchingNodeId(tree, TargetControlKind.COMMENTS))
         assertNull(InstagramNodeMatcher.findMatchingNodeId(tree, TargetControlKind.MUTE))
     }
 }

@@ -73,6 +73,7 @@ class DesktopUiAndControlsTests(unittest.TestCase):
             (self.window.pause_btn, "pause_resume"),
             (self.window.next_btn, "next_reel"),
             (self.window.like_btn, "like"),
+            (self.window.comments_btn, "comments"),
             (self.window.mute_btn, "mute"),
         ]
 

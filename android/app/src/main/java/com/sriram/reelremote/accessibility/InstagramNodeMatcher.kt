@@ -11,6 +11,7 @@ data class UiNodeSnapshot(
 
 enum class TargetControlKind {
     LIKE,
+    COMMENTS,
     MUTE,
     PLAY_PAUSE
 }
@@ -21,6 +22,14 @@ object InstagramNodeMatcher {
         "like_button",
         "reel_like_button",
         "clips_like_button"
+    )
+
+    private val commentViewIds = setOf(
+        "row_feed_button_comment",
+        "comment_button",
+        "comments_button",
+        "reel_comment_button",
+        "clips_comment_button"
     )
 
     private val muteViewIds = setOf(
@@ -67,6 +76,10 @@ object InstagramNodeMatcher {
                 if (resName in likeViewIds) return true
                 matchesLikeDescription(desc)
             }
+            TargetControlKind.COMMENTS -> {
+                if (resName in commentViewIds) return true
+                matchesCommentsDescription(desc)
+            }
             TargetControlKind.MUTE -> {
                 if (resName in muteViewIds) return true
                 matchesMuteDescription(desc)
@@ -86,6 +99,17 @@ object InstagramNodeMatcher {
             desc.startsWith("like ") ||
             desc.startsWith("unlike ") ||
             desc == "double tap to like"
+    }
+
+    private fun matchesCommentsDescription(desc: String): Boolean {
+        if (desc.isEmpty()) return false
+        return desc == "comment" ||
+            desc == "comments" ||
+            desc == "view comments" ||
+            desc == "open comments" ||
+            desc.startsWith("comment ") ||
+            desc.startsWith("comments ") ||
+            desc.startsWith("view all ") && desc.contains("comment")
     }
 
     private fun matchesMuteDescription(desc: String): Boolean {

@@ -498,7 +498,7 @@ class MiniActionButton(QPushButton):
         fm = painter.fontMetrics()
         text_w = fm.horizontalAdvance(self._label)
         icon_w = 10.0
-        gap = 4.0
+        gap = 3.5
         total_w = icon_w + gap + text_w
         start_x = (self.width() - total_w) / 2.0
         cy = self.height() / 2.0 + self._press * 0.4
@@ -516,6 +516,15 @@ class MiniActionButton(QPushButton):
             heart.cubicTo(ix, cy - 1.7, ix + 0.5, cy - 2.9, ix + 1.6, cy - 3.2)
             heart.cubicTo(ix + 4.4, cy - 3.8, ix + 4.8, cy + 0.4, ix, cy + 3.4)
             painter.drawPath(heart)
+        elif self._icon_kind == "comments":
+            bubble = QPainterPath()
+            bubble.addRoundedRect(QRectF(ix - 4.0, cy - 3.6, 8.0, 5.8), 2.0, 2.0)
+            painter.drawPath(bubble)
+            tail = QPainterPath()
+            tail.moveTo(ix - 1.5, cy + 2.2)
+            tail.lineTo(ix - 3.2, cy + 4.1)
+            tail.lineTo(ix + 0.6, cy + 2.2)
+            painter.drawPath(tail)
         elif self._icon_kind == "speed":
             bolt = QPainterPath()
             bolt.moveTo(ix + 1.1, cy - 4.1)
@@ -889,14 +898,17 @@ class ReelRemote(QWidget):
 
         footer = QHBoxLayout()
         footer.setContentsMargins(0, 1, 0, 0)
-        footer.setSpacing(6)
+        footer.setSpacing(4)
         self.like_btn = MiniActionButton("like", "LIKE", "Like / unlike (L)", self.dock)
+        self.comments_btn = MiniActionButton("comments", "CMTS", "Open comments (C)", self.dock)
         self.speed_btn = MiniActionButton("speed", "2×", "Toggle 2× speed hold (2 / S)", self.dock)
         self.mute_btn = MiniActionButton("mute", "MUTE", "Mute / unmute (M)", self.dock)
         self.like_btn.clicked.connect(lambda: self._dispatch_reel_action("like", "Like"))
+        self.comments_btn.clicked.connect(lambda: self._dispatch_reel_action("comments", "Comments"))
         self.speed_btn.clicked.connect(self._toggle_speed_2x)
         self.mute_btn.clicked.connect(lambda: self._dispatch_reel_action("mute", "Mute"))
         footer.addWidget(self.like_btn)
+        footer.addWidget(self.comments_btn)
         footer.addWidget(self.speed_btn)
         footer.addWidget(self.mute_btn)
         layout.addLayout(footer)
@@ -916,6 +928,7 @@ class ReelRemote(QWidget):
             ("Space", lambda: self._dispatch_reel_action("pause_resume", "Pause / resume")),
             ("K", lambda: self._dispatch_reel_action("pause_resume", "Pause / resume")),
             ("L", lambda: self._dispatch_reel_action("like", "Like")),
+            ("C", lambda: self._dispatch_reel_action("comments", "Comments")),
             ("2", self._toggle_speed_2x),
             ("S", self._toggle_speed_2x),
             ("M", lambda: self._dispatch_reel_action("mute", "Mute")),

@@ -66,6 +66,12 @@ class ProtocolAndValidatorTest {
         assertEquals("c1", cmd!!.id)
         assertEquals("next_reel", cmd.action)
 
+        val commentsCmd = ProtocolCodec.parse(
+            """{"type":"command","version":1,"id":"c3","action":"comments"}"""
+        ) as? ParsedMessage.Command
+        assertNotNull(commentsCmd)
+        assertEquals("comments", commentsCmd!!.action)
+
         assertNull(
             ProtocolCodec.parse(
                 """{"type":"command","version":1,"id":"c2","action":"unknown_action"}"""

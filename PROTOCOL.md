@@ -74,6 +74,7 @@ Supported `action` values:
 - `prev_reel`
 - `pause_resume`
 - `like`
+- `comments`
 - `speed_2x_start`
 - `speed_2x_stop`
 - `mute`

@@ -253,6 +253,21 @@ class ReelAccessibilityService : AccessibilityService() {
                     )
                 }
             }
+            "comments" -> {
+                releaseHoldIfActive()
+                if (clickTargetNode(TargetControlKind.COMMENTS)) {
+                    onResult(CommandOutcome(ok = true, detail = "Opened comments"))
+                } else {
+                    onResult(
+                        CommandOutcome(
+                            ok = false,
+                            supported = true,
+                            reason = "node_not_found",
+                            detail = "Comments button not found on current Reel screen"
+                        )
+                    )
+                }
+            }
             "mute" -> {
                 releaseHoldIfActive()
                 if (clickTargetNode(TargetControlKind.MUTE)) {

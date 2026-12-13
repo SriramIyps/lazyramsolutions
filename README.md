@@ -38,6 +38,7 @@ py -m venv .venv
 - `Right` / `Down`: Next reel
 - `Space` / `K`: Pause / resume
 - `L`: Like / unlike
+- `C`: Open comments
 - `2` / `S`: Toggle 2× playback speed press-and-hold
 - `M`: Mute / unmute
 - `Ctrl+Shift+C`: Copy IP, port & 6-digit code
