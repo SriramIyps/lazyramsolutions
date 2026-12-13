@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.net.InetAddress
+import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -25,13 +26,14 @@ class ReelWebSocketClientTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
+        runCatching { server.shutdown() }
     }
 
     @Test
     fun `connects pairs executes command and sends command_ack`() {
         val ackLatch = CountDownLatch(1)
-        val receivedFrames = mutableListOf<String>()
+        val closeLatch = CountDownLatch(1)
+        val receivedFrames = Collections.synchronizedList(mutableListOf<String>())
 
         server.enqueue(
             MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
@@ -50,6 +52,15 @@ class ReelWebSocketClientTest {
                         "command_ack" -> ackLatch.countDown()
                     }
                 }
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(code, reason)
+                    closeLatch.countDown()
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    closeLatch.countDown()
+                }
             })
         )
 
@@ -64,11 +75,14 @@ class ReelWebSocketClientTest {
         client.connect("127.0.0.1", server.port.toString(), "482910")
         assertTrue("Expected command_ack within timeout", ackLatch.await(5, TimeUnit.SECONDS))
         assertEquals(ConnectionState.CONNECTED, client.uiState.value.state)
-        assertTrue(receivedFrames.any { it.contains("\"type\":\"pair_request\"") })
-        assertTrue(receivedFrames.any { it.contains("\"type\":\"client_status\"") })
-        assertTrue(receivedFrames.any { it.contains("\"id\":\"cmd9\"") && it.contains("\"ok\":true") })
+        synchronized(receivedFrames) {
+            assertTrue(receivedFrames.any { it.contains("\"type\":\"pair_request\"") })
+            assertTrue(receivedFrames.any { it.contains("\"type\":\"client_status\"") })
+            assertTrue(receivedFrames.any { it.contains("\"id\":\"cmd9\"") && it.contains("\"ok\":true") })
+        }
 
         client.shutdown()
+        closeLatch.await(2, TimeUnit.SECONDS)
     }
 
     @Test
