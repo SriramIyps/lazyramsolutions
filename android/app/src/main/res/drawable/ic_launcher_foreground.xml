@@ -1,0 +1,73 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Glowing silk strand -->
+    <path
+        android:pathData="M54,19L54,35"
+        android:strokeWidth="2.2"
+        android:strokeColor="#B8EAFF"
+        android:strokeLineCap="round" />
+    <!-- 4-point cyan web knot -->
+    <path
+        android:fillColor="#D8F5FF"
+        android:pathData="M54,31.5L55.6,34.4L58.5,36L55.6,37.6L54,40.5L52.4,37.6L49.5,36L52.4,34.4Z" />
+
+    <!-- Articulated legs (kept strictly within 24..84 safe zone) -->
+    <path
+        android:pathData="M45,49L35,43L31,50M44,54L33,54L30,61M45,59L36,64L34,71M48,63L42,70L41,76M63,49L73,43L77,50M64,54L75,54L78,61M63,59L72,64L74,71M60,63L66,70L67,76"
+        android:strokeWidth="3.2"
+        android:strokeColor="#CC0A0F1C"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M45,49L35,43L31,50M44,54L33,54L30,61M45,59L36,64L34,71M48,63L42,70L41,76M63,49L73,43L77,50M64,54L75,54L78,61M63,59L72,64L74,71M60,63L66,70L67,76"
+        android:strokeWidth="1.9"
+        android:strokeColor="#B4DBFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Abdomen -->
+    <path
+        android:pathData="M54,39a10.5,10 0,1 0,0 20a10.5,10 0,1 0,0 -20z"
+        android:strokeWidth="1.3"
+        android:strokeColor="#998BE0FF">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="60"
+                android:startX="54"
+                android:startY="39"
+                android:type="linear">
+                <item
+                    android:color="#FF4C5E92"
+                    android:offset="0" />
+                <item
+                    android:color="#FF1C243E"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cyber chevron mark -->
+    <path
+        android:pathData="M50,47.5L54,51.2L58,47.5"
+        android:strokeWidth="1.6"
+        android:strokeColor="#73D6FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Cephalothorax / head -->
+    <path
+        android:fillColor="#FF1A223B"
+        android:pathData="M54,56a7.2,6.5 0,1 0,0 13a7.2,6.5 0,1 0,0 -13z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#998BE0FF" />
+
+    <!-- Glowing cyan eyes -->
+    <path
+        android:fillColor="#82ECFF"
+        android:pathData="M51,63a1.7,1.9 0,1 0,0 3.8a1.7,1.9 0,1 0,0 -3.8zM57,63a1.7,1.9 0,1 0,0 3.8a1.7,1.9 0,1 0,0 -3.8z" />
+</vector>

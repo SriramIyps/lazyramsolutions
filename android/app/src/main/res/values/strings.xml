@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">LAZY RAM SOLUTIONS</string>
+    <string name="accessibility_service_label">LAZY RAM SOLUTIONS — Reel Control</string>
+    <string name="accessibility_service_description">Executes your desktop Wi-Fi Reel commands (swipe next/previous, pause, like, 2x speed hold, mute) strictly inside Instagram when you connect. Never reads passwords or interacts with other apps.</string>
+</resources>
