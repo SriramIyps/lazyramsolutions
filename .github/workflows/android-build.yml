@@ -28,8 +28,6 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          build-root-directory: android
 
       - name: Grant execute permission for gradlew
         working-directory: android
@@ -37,7 +35,12 @@ jobs:
 
       - name: Run Unit Tests & Build Debug APK
         working-directory: android
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew testDebugUnitTest assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee /tmp/gradle.log; then
+            (grep -E "e: |FAILURE:|FAILED|Exception|Execution failed|ERROR:" /tmp/gradle.log || tail -n 20 /tmp/gradle.log) | tail -n 20 | sed 's/^/::error::/'
+            exit 1
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
